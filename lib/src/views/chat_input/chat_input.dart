@@ -62,8 +62,10 @@ class ChatInput extends StatefulWidget {
 
   /// Callback function triggered when speech-to-text translation is requested.
   ///
-  /// Takes an [XFile] representing the audio file to be translated.
-  final void Function(XFile file) onTranslateStt;
+  /// Takes an [XFile] representing the audio file to be translated and the
+  /// current attachments.
+  final void Function(XFile file, Iterable<Attachment> attachments)
+  onTranslateStt;
 
   /// The initial message to populate the input field, if any.
   final ChatMessage? initialMessage;
@@ -146,9 +148,20 @@ class _ChatInputState extends State<ChatInput> {
   void didUpdateWidget(ChatInput oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.initialMessage != null) {
+      // Load the initial message's text and attachments when:
+      // 1. Starting an edit operation (user clicked edit on a previous message)
+      // 2. Receiving transcribed text from speech-to-text (preserves existing
+      //    attachments)
+      // 3. Selecting a suggestion from the chat interface
       _textController.text = widget.initialMessage!.text ?? '';
       _attachments.clear();
       _attachments.addAll(widget.initialMessage!.attachments);
+    } else if (oldWidget.initialMessage != null) {
+      // Clear both text and attachments when initialMessage becomes null
+      // This happens when the user cancels an edit operation, ensuring
+      // the input field returns to a clean state
+      _textController.clear();
+      _attachments.clear();
     }
   }
 
@@ -313,8 +326,8 @@ class _ChatInputState extends State<ChatInput> {
       return;
     }
 
-    // will come back as initialMessage
-    widget.onTranslateStt(file);
+    // Pass current attachments to onTranslateStt
+    widget.onTranslateStt(file, List.from(_attachments));
   }
 
   void onAttachments(Iterable<Attachment> attachments) {
