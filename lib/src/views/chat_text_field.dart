@@ -133,6 +133,7 @@ class ChatTextField extends StatelessWidget {
                 ),
                 borderRadius: BorderRadius.all(Radius.circular(15)),
               ),
+              isDense: false,
             ),
           );
 }

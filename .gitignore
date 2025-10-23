@@ -38,3 +38,4 @@ example/lib/echo.dart
 .flutter-plugins-dependencies
 .vscode/settings.json
 example/devtools_options.yaml
+AGENT.md

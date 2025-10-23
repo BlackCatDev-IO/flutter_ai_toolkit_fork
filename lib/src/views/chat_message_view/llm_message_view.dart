@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
 import '../../chat_view_model/chat_view_model_client.dart';
 import '../../providers/interface/chat_message.dart';
@@ -73,7 +73,7 @@ class LlmMessageView extends StatelessWidget {
                         child:
                             text == null
                                 ? SizedBox(
-                                  width: 24,
+                                  width: 32,
                                   child: JumpingDotsProgressIndicator(
                                     fontSize: 24,
                                     color: chatStyle.progressIndicatorColor!,

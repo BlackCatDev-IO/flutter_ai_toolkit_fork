@@ -81,6 +81,7 @@ class LlmChatView extends StatefulWidget {
     LlmChatViewStyle? style,
     ResponseBuilder? responseBuilder,
     LlmStreamGenerator? messageSender,
+    SpeechToTextConverter? speechToText,
     List<String> suggestions = const [],
     String? welcomeMessage,
     this.onCancelCallback,
@@ -90,11 +91,13 @@ class LlmChatView extends StatefulWidget {
     this.enableAttachments = true,
     this.enableVoiceNotes = true,
     this.textController,
+    this.autofocus,
     super.key,
   }) : viewModel = ChatViewModel(
          provider: provider,
          responseBuilder: responseBuilder,
          messageSender: messageSender,
+         speechToText: speechToText,
          style: style,
          suggestions: suggestions,
          welcomeMessage: welcomeMessage,
@@ -148,6 +151,13 @@ class LlmChatView extends StatefulWidget {
   ///
   /// Defaults to 'ERROR'.
   final String errorMessage;
+
+  /// Whether to autofocus the chat input field when the view is displayed.
+  ///
+  /// Defaults to `null`, which means it will be determined based on the
+  /// presence of suggestions. If there are no suggestions, the input field
+  /// will be focused automatically.
+  final bool? autofocus;
 
   @override
   State<LlmChatView> createState() => _LlmChatViewState();
@@ -212,7 +222,9 @@ class _LlmChatViewState extends State<LlmChatView>
                     ),
                     ChatInput(
                       initialMessage: _initialMessage,
-                      autofocus: widget.viewModel.suggestions.isEmpty,
+                      autofocus:
+                          widget.autofocus ??
+                          widget.viewModel.suggestions.isEmpty,
                       onCancelEdit:
                           _associatedResponse != null ? _onCancelEdit : null,
                       onSendMessage: _onSendMessage,
@@ -286,11 +298,33 @@ class _LlmChatViewState extends State<LlmChatView>
     });
   }
 
-  Future<void> _onTranslateStt(XFile file) async {
+  Future<void> _onTranslateStt(
+    XFile file,
+    Iterable<Attachment> currentAttachments,
+  ) async {
     assert(widget.enableVoiceNotes);
     _initialMessage = null;
     _associatedResponse = null;
 
+    final response = StringBuffer();
+    _pendingSttResponse = LlmResponse(
+      stream:
+          widget.viewModel.speechToText?.call(file) ??
+          _convertSpeechToText(file),
+      onUpdate: (text) => response.write(text),
+      onDone:
+          (error) async => _onSttDone(
+            error,
+            response.toString().trim(),
+            file,
+            currentAttachments,
+          ),
+    );
+
+    setState(() {});
+  }
+
+  Stream<String> _convertSpeechToText(XFile file) async* {
     // use the LLM to translate the attached audio to text
     const prompt =
         'translate the attached audio to text; provide the result of that '
@@ -299,27 +333,22 @@ class _LlmChatViewState extends State<LlmChatView>
         'provide the result of translating the foreground audio.';
     final attachments = [await FileAttachment.fromFile(file)];
 
-    var response = '';
-    _pendingSttResponse = LlmResponse(
-      stream: widget.viewModel.provider.generateStream(
-        prompt,
-        attachments: attachments,
-      ),
-      onUpdate: (text) => response += text,
-      onDone: (error) async => _onSttDone(error, response, file),
+    yield* widget.viewModel.provider.generateStream(
+      prompt,
+      attachments: attachments,
     );
-
-    setState(() {});
   }
 
   Future<void> _onSttDone(
     LlmException? error,
     String response,
     XFile file,
+    Iterable<Attachment> attachments,
   ) async {
     assert(_pendingSttResponse != null);
     setState(() {
-      _initialMessage = ChatMessage.user(response, []);
+      // Preserve any existing attachments from the current input
+      _initialMessage = ChatMessage.user(response, attachments);
       _pendingSttResponse = null;
     });
 
